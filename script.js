@@ -1,5 +1,5 @@
 // DO NOT CLICK THE BUTTON
-// Complete 10-Stage Meta-Game Logic
+// Complete 10-Stage Meta-Game Logic & Patient Player Path
 
 // Global state model
 const defaultState = {
@@ -49,6 +49,9 @@ function saveGame() {
 
 // Completely reset state
 function resetGame() {
+  // Retain achievement status from localStorage if present
+  const isPatienceUnlocked = localStorage.getItem("dont_click_patience_achievement") === "true";
+
   state = {
     stage: 1,
     clicks: 0,
@@ -56,20 +59,37 @@ function resetGame() {
     trustLevel: 100,
     stageProgress: {}
   };
+
+  // Re-save state
   saveGame();
+
+  // Keep the achievement intact
+  if (isPatienceUnlocked) {
+    localStorage.setItem("dont_click_patience_achievement", "true");
+  }
+
   renderStage();
 }
 
 // Update stats header visual representation
 function updateStatsUI() {
-  if (state.stage > 1) {
+  const isPatienceUnlocked = localStorage.getItem("dont_click_patience_achievement") === "true";
+
+  if (state.stage > 1 || isPatienceUnlocked) {
     statsPanel.classList.add("visible");
   } else {
     statsPanel.classList.remove("visible");
   }
 
+  // Set click count and trust level
   statClicks.textContent = state.clicks;
-  statTrust.textContent = `${state.trustLevel}%`;
+
+  // Show special achievement badge in trust indicator if unlocked
+  if (isPatienceUnlocked) {
+    statTrust.textContent = `${state.trustLevel}% | Patient Player 🏆`;
+  } else {
+    statTrust.textContent = `${state.trustLevel}%`;
+  }
 
   if (state.trustLevel <= 30) {
     statTrust.classList.add("highlight");
@@ -116,6 +136,8 @@ function clearAllActiveTimers() {
 // Setup Footer reset click listener
 footerResetBtn.addEventListener("click", () => {
   if (confirm("Are you sure you want to reset all progress and start over?")) {
+    // Clear all including achievements
+    localStorage.removeItem("dont_click_patience_achievement");
     resetGame();
   }
 });
@@ -135,28 +157,89 @@ function renderStage() {
     case 8: renderStage8(); break;
     case 9: renderStage9(); break;
     case 10: renderStage10(); break;
+    case 99: renderPatientEnding(); break; // Special Patient Player ending
     default:
       resetGame();
   }
 }
 
 /* ==========================================
-   STAGE 1: THE HOOK
+   STAGE 1: THE HOOK & PATIENT PLAYER PATH
    ========================================== */
 function renderStage1() {
+  // Setup HTML
   stageContent.innerHTML = `
-    <h1 class="stage-title">DON'T CLICK THIS BUTTON.</h1>
+    <h1 class="stage-title" id="stage1Title">DON'T CLICK THIS BUTTON.</h1>
+    <p class="stage-subtitle" id="stage1Sub" style="margin-top: -1.5rem; min-height: 1.5rem; color: var(--text-subtle);"></p>
     <button class="btn-main" id="stage1Btn">DO NOT CLICK</button>
   `;
 
   const btn = document.getElementById("stage1Btn");
+  const sub = document.getElementById("stage1Sub");
+
+  // Standard focus (let's keep visual focus state, but focus the button so screen readers read it)
   btn.focus();
 
-  btn.addEventListener("click", () => {
+  // Load existing timer progress if refreshing Stage 1
+  let secondsElapsed = typeof state.stageProgress.secondsElapsed === 'number' ? state.stageProgress.secondsElapsed : 0;
+
+  // Patient Player message timeline configuration
+  const messages = [
+    { time: 5, text: "You're still here." },
+    { time: 10, text: "You haven't clicked it." },
+    { time: 20, text: "Interesting. Most people click it by now." },
+    { time: 30, text: "Fine. I'll wait." },
+    { time: 38, text: "You know you can click it, right?" },
+    { time: 45, text: "You are making this surprisingly difficult." },
+    { time: 52, text: "Okay. You actually followed the instructions. Respect." }
+  ];
+
+  // Helper to update the subtitle based on current seconds elapsed
+  const updateSubtitle = (sec) => {
+    // Find the latest message that matches or has passed the elapsed time
+    let currentText = "";
+    for (let msg of messages) {
+      if (sec >= msg.time) {
+        currentText = msg.text;
+      }
+    }
+    sub.textContent = currentText;
+  };
+
+  // Set initial text if resuming progress
+  if (secondsElapsed > 0) {
+    updateSubtitle(secondsElapsed);
+  }
+
+  // Tick the patience timer every second
+  const patienceInterval = setInterval(() => {
+    secondsElapsed++;
+    state.stageProgress.secondsElapsed = secondsElapsed;
+    saveGame();
+
+    updateSubtitle(secondsElapsed);
+
+    // After 58 seconds, trigger the special Patient Player Ending!
+    if (secondsElapsed >= 58) {
+      clearInterval(patienceInterval);
+
+      // Save patience achievement
+      localStorage.setItem("dont_click_patience_achievement", "true");
+      goToStage(99); // Go to special Patient ending
+    }
+  }, 1000);
+  registerTimer(patienceInterval, true);
+
+  // Click handler: initiates the standard 10-stage game
+  btn.addEventListener("click", (e) => {
+    clearInterval(patienceInterval);
     registerInteraction(true);
     state.trustLevel = 95; // Initial trust hit!
 
-    // Smooth transition message
+    // Clear Stage 1 progress so they don't resume if they click and reload
+    state.stageProgress = {};
+    saveGame();
+
     stageContent.innerHTML = `
       <h1 class="stage-title">...You clicked it.</h1>
       <p class="stage-subtitle">I specifically requested that you don't.</p>
@@ -166,6 +249,40 @@ function renderStage1() {
       goToStage(2);
     }, 2000);
     registerTimer(timeout, false);
+  });
+}
+
+/* ==========================================
+   PATIENT PLAYER SPECIAL ENDING
+   ========================================== */
+function renderPatientEnding() {
+  // Hide standard stats header during Patient summary
+  statsPanel.classList.remove("visible");
+
+  stageContent.innerHTML = `
+    <h1 class="stage-title" style="color: var(--primary-button);">PATIENT PLAYER</h1>
+    <p class="stage-subtitle">You were told not to click it. And you didn't.</p>
+
+    <div style="text-align: left; background-color: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 2rem; width: 100%; max-width: 440px; font-family: var(--font-mono); margin: 0 auto; animation: fadeIn 1s ease forwards;">
+      <div style="font-weight: bold; color: var(--terminal-green); font-size: 1.1rem; text-align: center; margin-bottom: 1rem;">
+        🏆 PATIENCE ACHIEVEMENT UNLOCKED
+      </div>
+      <div style="margin: 0.5rem 0; line-height: 1.5; color: var(--text-main); text-align: center;">
+        "Respect."
+      </div>
+      <div style="margin: 1rem 0 0 0; color: var(--text-subtle); font-size: 0.85rem; text-align: center; line-height: 1.4;">
+        You have proven that doing nothing can indeed be an intentional, noble, and extremely rewarding choice.
+      </div>
+    </div>
+
+    <button class="btn-main pulse-animation" id="patientRestartBtn" style="margin-top: 1.5rem;">START OVER</button>
+  `;
+
+  const btn = document.getElementById("patientRestartBtn");
+  btn.focus();
+
+  btn.addEventListener("click", () => {
+    resetGame();
   });
 }
 
