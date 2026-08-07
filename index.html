@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DO NOT CLICK</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="game-container">
+    <header class="stats-panel" id="statsPanel" aria-label="Game Stats">
+      <div class="stat-item">
+        <span class="stat-label">Clicks:</span>
+        <span class="stat-value" id="statClicks">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Trust Level:</span>
+        <span class="stat-value" id="statTrust">100%</span>
+      </div>
+    </header>
+
+    <main class="stage-container" id="stageContent">
+      <!-- Stage content will be injected here dynamically by JavaScript -->
+    </main>
+
+    <footer class="game-footer">
+      <button class="footer-reset" id="footerResetBtn">Reset Progress</button>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
